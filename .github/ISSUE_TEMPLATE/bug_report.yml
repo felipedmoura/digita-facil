@@ -1,0 +1,54 @@
+name: 🐛 Relatar um problema
+description: Algo não funcionou como deveria
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Obrigado por ajudar a melhorar o Digita Fácil! Quanto mais detalhes, mais rápida a correção.
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu?
+      description: Descreva o problema e o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      placeholder: |
+        1. Colei um texto com...
+        2. Cliquei em Iniciar...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Programa de destino
+      placeholder: ex. Bloco de Notas, RDP, VirtualBox, Chrome, Teams
+  - type: input
+    id: version
+    attributes:
+      label: Versão do Digita Fácil
+      placeholder: ex. 2.0.0
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options: ["Windows 11", "Windows 10", "Outro"]
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: Como você executa o app?
+      options: ["DigitaFacil.exe", "Código-fonte (Python)"]
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Se houve erro, cole o final de `%APPDATA%\DigitaFacil\digita_facil.log`.
+      render: text
