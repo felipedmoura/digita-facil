@@ -70,6 +70,9 @@ class EditorView(ttk.Frame):
         ttk.Button(pbtns, text="📋  Colar da área de transferência", style="Accent.TButton",
                    command=self.paste).pack(side="left")
         ttk.Button(pbtns, text="📂  Abrir arquivo…", command=self.open_file).pack(side="left", padx=(8, 0))
+        ttk.Label(self.placeholder, style="CardMuted.TLabel",
+                  text="Dica: em qualquer programa, copie um texto, clique onde ele deve "
+                       "ser digitado e aperte F7.").pack(pady=(18, 0))
         for w in (self.placeholder, *self.placeholder.winfo_children()):
             if isinstance(w, ttk.Label):
                 w.bind("<Button-1>", lambda e: self.focus_text())
@@ -158,7 +161,7 @@ class EditorView(ttk.Frame):
         self.notice = ttk.Label(left, style="TLabel", font=f.bold)
         self.notice.pack(anchor="w")
         ttk.Label(left, style="Muted.TLabel",
-                  text="F8 inicia/pausa · F9 cancela · Ctrl+Enter inicia").pack(anchor="w")
+                  text="F7 digita o que está copiado · F8 inicia/pausa · F9 cancela").pack(anchor="w")
 
         self.set_advanced(app.cfg.show_advanced)
         self.apply_palette()

@@ -19,12 +19,13 @@ from .ui.model import SettingsModel
 from .ui.phase import Phase
 from .ui.player_view import PlayerView
 from .ui.theme import DARK, LIGHT, Fonts, Palette, apply_theme
-from .winapi import VK_F8, VK_F9, HotkeyListener, WindowsBackend, system
+from .winapi import VK_F7, VK_F8, VK_F9, HotkeyListener, WindowsBackend, system
 
 log = logging.getLogger("digita_facil")
 
 HK_TOGGLE = 1
 HK_CANCEL = 2
+HK_CLIPBOARD = 3
 
 RUNNING_PHASES = (Phase.COUNTDOWN, Phase.TYPING, Phase.PAUSED)
 
@@ -68,7 +69,7 @@ class App:
         system.set_dark_title_bar(self.hwnd, self.palette.name == "dark")
 
         self.hotkeys = HotkeyListener(
-            {HK_TOGGLE: (VK_F8, "F8"), HK_CANCEL: (VK_F9, "F9")},
+            {HK_TOGGLE: (VK_F8, "F8"), HK_CANCEL: (VK_F9, "F9"), HK_CLIPBOARD: (VK_F7, "F7")},
             on_hotkey=lambda hid: self.events.put(("hotkey", hid)),
             on_register_failed=lambda names: self.events.put(("hotkey_failed", names)),
         )
@@ -160,6 +161,21 @@ class App:
             self.editor.notify("Cole ou digite um texto antes de iniciar.", "warning")
             self.editor.focus_text()
             return
+        self._launch(text)
+
+    def type_clipboard(self) -> None:
+        """F7: carrega a área de transferência e começa, sem passar pelo editor."""
+        if self.phase not in (Phase.EDITING, Phase.DONE):
+            return
+        try:
+            text = normalize_text(self.root.clipboard_get())
+        except tk.TclError:
+            text = ""
+        if not text.strip():
+            self.editor.notify("F7: a área de transferência não contém texto.", "warning")
+            return
+        self.editor.set_text(text)
+        self.phase = Phase.EDITING
         self._launch(text)
 
     def restart(self) -> None:
@@ -290,6 +306,8 @@ class App:
                 self.toggle()
             elif event[1] == HK_CANCEL:
                 self.cancel()
+            elif event[1] == HK_CLIPBOARD:
+                self.type_clipboard()
         elif kind == "hotkey_failed":
             self.editor.notify(
                 f"Atalho(s) {', '.join(event[1])} em uso por outro programa — use os botões.",
