@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://felipedmoura.github.io/digita-facil/sitemap.xml

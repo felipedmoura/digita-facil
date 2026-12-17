@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Digita Fácil — Digitador automático grátis para Windows (Auto Typer)</title>
+  <meta name="description" content="Cole um texto e ele é digitado sozinho em qualquer programa do Windows. Ideal para acesso remoto (RDP), máquinas virtuais e campos que bloqueiam colar. Grátis, sem instalação e de código aberto.">
+  <meta name="keywords" content="digitador automático, auto typer, autotyper, digitar texto automaticamente, simular digitação, colar onde não dá para colar, digitar em RDP, digitar em máquina virtual, Windows">
+  <link rel="canonical" href="https://felipedmoura.github.io/digita-facil/">
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <meta name="theme-color" content="#4F46E5">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Digita Fácil">
+  <meta property="og:title" content="Digita Fácil — cole um texto e ele é digitado sozinho">
+  <meta property="og:description" content="Digitador automático grátis para Windows: pause, continue e acompanhe ao vivo. Funciona em acesso remoto, VMs e campos que bloqueiam colar.">
+  <meta property="og:url" content="https://felipedmoura.github.io/digita-facil/">
+  <meta property="og:image" content="https://felipedmoura.github.io/digita-facil/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Digita Fácil — digitador automático para Windows">
+  <meta name="twitter:description" content="Cole um texto e ele é digitado sozinho, em qualquer programa. Grátis e open source.">
+  <meta name="twitter:image" content="https://felipedmoura.github.io/digita-facil/social-preview.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Digita Fácil",
+    "alternateName": "Digita Facil Auto Typer",
+    "description": "Digitador automático para Windows: cole um texto e ele é digitado sozinho em qualquer programa, com pausa, retomada e acompanhamento ao vivo.",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Windows 10, Windows 11",
+    "softwareVersion": "2.0.0",
+    "inLanguage": "pt-BR",
+    "license": "https://opensource.org/licenses/MIT",
+    "downloadUrl": "https://github.com/felipedmoura/digita-facil/releases/latest/download/DigitaFacil.exe",
+    "url": "https://felipedmoura.github.io/digita-facil/",
+    "image": "https://felipedmoura.github.io/digita-facil/social-preview.png",
+    "screenshot": "https://felipedmoura.github.io/digita-facil/demo.gif",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "BRL" },
+    "author": { "@type": "Person", "name": "Felipe Moura", "url": "https://github.com/felipedmoura" }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      { "@type": "Question", "name": "Como digitar um texto onde não é possível colar?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Abra o Digita Fácil, cole o texto, clique em Iniciar digitação e, durante a contagem, clique no campo de destino. O texto é digitado tecla por tecla, como se fosse você." } },
+      { "@type": "Question", "name": "Funciona em Área de Trabalho Remota (RDP) e máquinas virtuais?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Sim. Ative o Modo compatibilidade nas configurações para simular teclas físicas em RDP, AnyDesk, VNC, VirtualBox, Hyper-V e VMware." } },
+      { "@type": "Question", "name": "O Digita Fácil é grátis e seguro?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Sim. É gratuito, de código aberto (licença MIT), funciona 100% offline e não coleta dados. O executável é gerado automaticamente a partir do código no GitHub." } },
+      { "@type": "Question", "name": "Dá para pausar e continuar a digitação?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Sim. Use o player flutuante ou as teclas F8 (pausar/continuar) e F9 (cancelar). Com a digitação pausada, é possível escolher de que ponto do texto continuar." } }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #F5F6FA; --surface: #FFFFFF; --border: #E6E8EF; --text: #0F172A; --text2: #475569;
+      --muted: #64748B; --accent: #4F46E5; --accent-hover: #4338CA; --accent-soft: #EEF0FF;
+      --teal: #5EEAD4;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; font-family: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
+      color: var(--text); background: var(--bg); line-height: 1.6; -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; color: var(--text); text-decoration: none; }
+    .brand img { width: 34px; height: 34px; }
+    nav .links a { color: var(--text2); text-decoration: none; margin-left: 22px; font-weight: 500; }
+    nav .links a:hover { color: var(--text); }
+
+    header.hero {
+      background: radial-gradient(1200px 500px at 80% -10%, #E0E7FF 0%, transparent 60%),
+                  radial-gradient(900px 400px at 0% 0%, #E0F2FE 0%, transparent 55%);
+      padding-bottom: 48px;
+    }
+    .hero-inner { text-align: center; padding-top: 40px; }
+    .pill { display: inline-block; background: var(--accent-soft); color: var(--accent); font-weight: 600;
+            font-size: 13px; padding: 5px 14px; border-radius: 999px; }
+    h1 { font-size: clamp(34px, 5.4vw, 58px); line-height: 1.08; letter-spacing: -0.02em; margin: 18px 0 14px; }
+    h1 .hl { background: linear-gradient(90deg, #7C5CFF, #2563EB); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .lead { font-size: clamp(17px, 2vw, 20px); color: var(--text2); max-width: 720px; margin: 0 auto 30px; }
+    .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 12px;
+           font-weight: 600; font-size: 16px; text-decoration: none; transition: .15s ease; }
+    .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 8px 24px rgba(79,70,229,.28); }
+    .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+    .btn-ghost { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: #CBD2E0; }
+    .meta { margin-top: 14px; color: var(--muted); font-size: 14px; }
+    .demo { margin: 44px auto 0; max-width: 940px; border-radius: 18px; overflow: hidden;
+            box-shadow: 0 30px 80px rgba(15,23,42,.16); border: 1px solid var(--border); background: #fff; }
+    .demo img { display: block; width: 100%; height: auto; }
+
+    section { padding: 72px 0; }
+    h2 { font-size: clamp(26px, 3.4vw, 36px); letter-spacing: -0.01em; margin: 0 0 10px; text-align: center; }
+    .sub { text-align: center; color: var(--text2); max-width: 640px; margin: 0 auto 40px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px;
+            box-shadow: 0 4px 18px rgba(15,23,42,.04); }
+    .card h3 { margin: 10px 0 6px; font-size: 17px; }
+    .card p { margin: 0; color: var(--text2); font-size: 15px; }
+    .ico { width: 42px; height: 42px; border-radius: 12px; background: var(--accent-soft); display: grid;
+           place-items: center; font-size: 21px; }
+    .steps { counter-reset: s; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+    .step { position: relative; padding-top: 52px; }
+    .step::before { counter-increment: s; content: counter(s); position: absolute; top: 18px; left: 22px;
+                    width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff;
+                    font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+    kbd { font-family: inherit; font-size: 13px; font-weight: 600; padding: 2px 8px; border: 1px solid #D6DAE4;
+          border-bottom-width: 2px; border-radius: 6px; background: #fff; color: var(--text2); }
+    .alt { background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    details { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 20px; margin-bottom: 12px; }
+    details summary { cursor: pointer; font-weight: 600; }
+    details p { color: var(--text2); margin: 10px 0 0; }
+    .final { text-align: center; background: linear-gradient(135deg, #1E1B4B, #312E81 60%, #1D4ED8); color: #fff; border-radius: 24px; padding: 56px 24px; }
+    .final h2 { color: #fff; }
+    .final p { color: #C7D2FE; margin: 0 0 26px; }
+    .final .btn-ghost { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.25); }
+    footer { color: var(--muted); font-size: 14px; text-align: center; padding: 36px 0 48px; }
+    @media (max-width: 640px) { nav .links { display: none; } section { padding: 52px 0; } }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <nav>
+        <a class="brand" href="./"><img src="assets/logo.svg" alt="">Digita Fácil</a>
+        <div class="links">
+          <a href="#recursos">Recursos</a>
+          <a href="#como-usar">Como usar</a>
+          <a href="#faq">Perguntas</a>
+          <a href="https://github.com/felipedmoura/digita-facil">GitHub</a>
+        </div>
+      </nav>
+      <div class="hero-inner">
+        <span class="pill">Grátis · Código aberto · Sem instalação</span>
+        <h1>Cole um texto.<br><span class="hl">Ele é digitado sozinho.</span></h1>
+        <p class="lead">O <strong>Digita Fácil</strong> é um digitador automático para Windows. Use-o quando o
+          Ctrl+V não funciona: acesso remoto, máquinas virtuais, sistemas antigos e campos que bloqueiam colar.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/felipedmoura/digita-facil/releases/latest/download/DigitaFacil.exe">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M4 15v3a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 18v-3"/></svg>
+            Baixar para Windows
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/felipedmoura/digita-facil">⭐ Ver no GitHub</a>
+        </div>
+        <p class="meta">Windows 10 e 11 · arquivo único (.exe) · 100% offline</p>
+        <div class="demo">
+          <img src="demo.gif" width="1000" height="620" alt="Demonstração: o texto colado no Digita Fácil é digitado automaticamente em outra janela, com pausa e retomada">
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="usos">
+      <div class="wrap">
+        <h2>Para quando colar não é uma opção</h2>
+        <p class="sub">O app pressiona as teclas por você, caractere por caractere, como se você mesmo estivesse digitando.</p>
+        <div class="grid">
+          <div class="card"><div class="ico">🖥️</div><h3>Acesso remoto</h3><p>RDP, AnyDesk, VNC e consoles KVM/IPMI sem área de transferência compartilhada.</p></div>
+          <div class="card"><div class="ico">💿</div><h3>Máquinas virtuais</h3><p>Hyper-V, VirtualBox e VMware, inclusive durante a instalação do sistema.</p></div>
+          <div class="card"><div class="ico">🔐</div><h3>Campos que bloqueiam colar</h3><p>Formulários, sistemas legados, terminais e prompts.</p></div>
+          <div class="card"><div class="ico">🎬</div><h3>Tutoriais e demonstrações</h3><p>Digitação natural e sem erros para gravações e apresentações.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="recursos" class="alt">
+      <div class="wrap">
+        <h2>Tudo sob controle, do começo ao fim</h2>
+        <p class="sub">Um player flutuante mostra o que já foi e o que falta digitar, sem tirar o cursor do lugar.</p>
+        <div class="grid">
+          <div class="card"><div class="ico">⏯️</div><h3>Pausar, continuar, cancelar</h3><p>Pelos botões ou com <kbd>F8</kbd> e <kbd>F9</kbd>, em qualquer programa.</p></div>
+          <div class="card"><div class="ico">🎯</div><h3>Não rouba o foco</h3><p>Clique no player à vontade: o texto continua indo para a janela certa.</p></div>
+          <div class="card"><div class="ico">↩️</div><h3>Retome de onde quiser</h3><p>Pausou para corrigir algo? Clique no texto e continue daquele ponto.</p></div>
+          <div class="card"><div class="ico">🌎</div><h3>Qualquer caractere</h3><p>Acentos, ç, símbolos e emojis em qualquer layout, inclusive ABNT2.</p></div>
+          <div class="card"><div class="ico">🧑‍💻</div><h3>Digitação humana</h3><p>Ritmo variado, pausas naturais e, se quiser, erros corrigidos com Backspace.</p></div>
+          <div class="card"><div class="ico">⚡</div><h3>Atalho F7</h3><p>Copie um texto em qualquer lugar e aperte <kbd>F7</kbd>. Não é preciso abrir o editor.</p></div>
+          <div class="card"><div class="ico">💬</div><h3>Pronto para chats e IDEs</h3><p>Shift+Enter para WhatsApp e Teams, e a opção de ignorar a indentação em editores de código.</p></div>
+          <div class="card"><div class="ico">🛡️</div><h3>Seguro e privado</h3><p>Failsafe no canto da tela, sem internet e sem coleta de dados. O código é aberto.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="como-usar">
+      <div class="wrap">
+        <h2>Como usar</h2>
+        <p class="sub">Leva poucos segundos.</p>
+        <div class="steps">
+          <div class="card step"><h3>Baixe e abra</h3><p>O <code>DigitaFacil.exe</code> não precisa de instalação. Se o Windows avisar, clique em “Mais informações → Executar assim mesmo”.</p></div>
+          <div class="card step"><h3>Cole o texto</h3><p>Use Ctrl+V, o botão Colar ou arraste um arquivo. Escolha a velocidade.</p></div>
+          <div class="card step"><h3>Clique em Iniciar</h3><p>Durante a contagem, clique onde o texto deve ser digitado. Pronto!</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="alt">
+      <div class="wrap" style="max-width: 820px">
+        <h2>Perguntas frequentes</h2>
+        <p class="sub">Não encontrou a resposta? Veja o <a href="https://github.com/felipedmoura/digita-facil/blob/main/docs/GUIA.md">guia completo</a>.</p>
+        <details><summary>Como digitar um texto onde não é possível colar?</summary>
+          <p>Abra o Digita Fácil, cole o texto, clique em <strong>Iniciar digitação</strong> e, durante a contagem, clique no campo de destino. O texto é digitado tecla por tecla, como se fosse você.</p></details>
+        <details><summary>Funciona em Área de Trabalho Remota (RDP) e máquinas virtuais?</summary>
+          <p>Sim. Ative o <strong>Modo compatibilidade</strong> nas configurações para simular teclas físicas em RDP, AnyDesk, VNC, VirtualBox, Hyper-V e VMware.</p></details>
+        <details><summary>O Windows ou o antivírus avisou sobre o arquivo. É seguro?</summary>
+          <p>Sim. O aviso aparece para programas novos sem certificado de assinatura pago, e alguns antivírus desconfiam de qualquer programa que simula o teclado. O código é aberto, o executável é gerado automaticamente pelo GitHub e cada versão publica o hash SHA-256 do arquivo.</p></details>
+        <details><summary>Dá para pausar e continuar a digitação?</summary>
+          <p>Sim. Use o player flutuante ou <kbd>F8</kbd> para pausar e continuar, e <kbd>F9</kbd> para cancelar. Com a digitação pausada, clique no texto para escolher de onde continuar.</p></details>
+        <details><summary>O Digita Fácil é gratuito?</summary>
+          <p>Sim, gratuito e de código aberto sob a licença MIT. Funciona 100% offline.</p></details>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="final">
+          <h2>Pare de digitar o que já está escrito</h2>
+          <p>Baixe grátis e, se gostar, deixe uma ⭐ no GitHub para ajudar outras pessoas a encontrarem o projeto.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://github.com/felipedmoura/digita-facil/releases/latest/download/DigitaFacil.exe">Baixar para Windows</a>
+            <a class="btn btn-ghost" href="https://github.com/felipedmoura/digita-facil">⭐ Dar uma estrela</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      Digita Fácil · código aberto sob a <a href="https://github.com/felipedmoura/digita-facil/blob/main/LICENSE">licença MIT</a> ·
+      <a href="https://github.com/felipedmoura/digita-facil/issues">relatar um problema</a>
+    </div>
+  </footer>
+</body>
+</html>
