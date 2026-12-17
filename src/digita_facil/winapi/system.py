@@ -83,3 +83,11 @@ def play_sound(kind: str = "done") -> None:
         winsound.MessageBeep(flag)
     except (ImportError, RuntimeError):
         pass
+
+
+def set_app_user_model_id(app_id: str) -> None:
+    """Faz a barra de tarefas agrupar e mostrar o ícone do app (e não o do Python)."""
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ctypes.c_wchar_p(app_id))
+    except (AttributeError, OSError):
+        pass
