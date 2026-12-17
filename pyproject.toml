@@ -5,12 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "digita-facil"
 dynamic = ["version"]
-description = "Cole um texto e deixe o computador digitá-lo por você, com pausa, retomada e visualização ao vivo."
+description = "Digitador automático (auto typer) para Windows: cole um texto e ele é digitado sozinho, com pausa, retomada e acompanhamento ao vivo."
 readme = "README.md"
 requires-python = ">=3.9"
 dependencies = ["PySide6-Essentials>=6.6"]
+license = { text = "MIT" }
 authors = [{ name = "Felipe Moura" }]
-keywords = ["autotype", "typing", "automation", "windows", "qt"]
+keywords = ["auto typer", "autotyper", "autotype", "typing", "automation", "windows", "remote desktop", "clipboard", "qt", "digitador automático"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Win32 (MS Windows)",
@@ -18,8 +19,15 @@ classifiers = [
   "Natural Language :: Portuguese (Brazilian)",
   "Operating System :: Microsoft :: Windows",
   "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
   "Topic :: Utilities",
 ]
+
+[project.urls]
+Homepage = "https://felipedmoura.github.io/digita-facil/"
+Repository = "https://github.com/felipedmoura/digita-facil"
+Issues = "https://github.com/felipedmoura/digita-facil/issues"
+Changelog = "https://github.com/felipedmoura/digita-facil/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
