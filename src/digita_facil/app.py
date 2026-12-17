@@ -1,24 +1,26 @@
-"""Controlador principal: liga a interface ao motor de digitação."""
+"""Controlador principal: liga a interface (Qt) ao motor de digitação."""
 
 from __future__ import annotations
 
 import logging
 import logging.handlers
-import queue
 import sys
 import time
-import tkinter as tk
-from tkinter import messagebox, ttk
 from typing import Optional
+
+from PySide6.QtCore import QByteArray, QObject, QPoint, Qt, QTimer, Signal
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from . import APP_NAME, __version__
 from .config import data_dir, load_config, save_config
 from .engine import JobEvent, TypingJob, estimate_seconds, normalize_text
-from .ui.editor_view import EditorView, fmt_int
-from .ui.model import SettingsModel
+from .ui import icons, theme
+from .ui.editor_window import EditorWindow, fmt_int
 from .ui.phase import Phase
-from .ui.player_view import PlayerView
-from .ui.theme import DARK, LIGHT, Fonts, Palette, apply_theme
+from .ui.player_window import PlayerWindow
+from .ui.settings_dialog import SettingsDialog
+from .ui.settings_store import SettingsStore
 from .winapi import VK_F7, VK_F8, VK_F9, HotkeyListener, WindowsBackend, system
 
 log = logging.getLogger("digita_facil")
@@ -26,124 +28,156 @@ log = logging.getLogger("digita_facil")
 HK_TOGGLE = 1
 HK_CANCEL = 2
 HK_CLIPBOARD = 3
+APP_ID = "IgnisVision.DigitaFacil"
 
 RUNNING_PHASES = (Phase.COUNTDOWN, Phase.TYPING, Phase.PAUSED)
 
 
-class App:
-    POLL_MS = 50
+class Bridge(QObject):
+    """Leva eventos de outras threads para a thread da interface."""
 
-    def __init__(self, root: tk.Tk):
-        self.root = root
+    hotkey = Signal(int)
+    hotkey_failed = Signal(list)
+    job_event = Signal(object, object, str)
+
+
+class App(QObject):
+    TICK_MS = 50
+
+    def __init__(self, qapp: QApplication):
+        super().__init__()
+        self.qapp = qapp
         self.cfg = load_config()
-        self.fonts = Fonts(root)
-        self.palette = self._resolve_palette()
-        apply_theme(root, self.palette, self.fonts)
-        self.scale = root.winfo_fpixels("1i") / 96
+        self.store = SettingsStore(self.cfg)
+        theme.apply(qapp, self._palette())
 
-        self.events: "queue.Queue[tuple]" = queue.Queue()
         self.backend = WindowsBackend()
         self.phase = Phase.EDITING
         self.job: Optional[TypingJob] = None
-        self._countdown_after = None
         self._countdown_left = 0
-        self._resuming = False
         self._typing_since: Optional[float] = None
         self._elapsed = 0.0
 
-        self.model = SettingsModel(root, self.cfg, self._on_settings_changed)
+        self.bridge = Bridge()
+        self.bridge.hotkey.connect(self._on_hotkey)
+        self.bridge.hotkey_failed.connect(self._on_hotkey_failed)
+        self.bridge.job_event.connect(self._on_job_event)
 
-        root.title(APP_NAME)
-        self.container = ttk.Frame(root)
-        self.container.pack(fill="both", expand=True)
-        self.editor = EditorView(self.container, self)
-        self.player = PlayerView(self.container, self)
+        self.editor = EditorWindow(self.store)
+        self.player = PlayerWindow(self.store)
+        self.editor.start_requested.connect(self.start)
+        self.editor.settings_requested.connect(self.open_settings)
+        self.editor.theme_toggle_requested.connect(self.toggle_theme)
+        self.editor.closing.connect(self.shutdown)
+        self.player.main_clicked.connect(self.toggle)
+        self.player.side_clicked.connect(self.cancel)
+        self.player.seek_requested.connect(self.seek)
+        self.store.theme_changed.connect(self._apply_theme)
+        hints = qapp.styleHints()
+        if hasattr(hints, "colorSchemeChanged"):
+            hints.colorSchemeChanged.connect(lambda *_: self._apply_theme())
+
         self.editor.set_text(self.cfg.draft)
-        self.editor.text.edit_reset()
-        self.editor.pack(fill="both", expand=True)
-        root.minsize(self.px(600), self.px(560))
-        root.geometry(self.cfg.editor_geometry or self._default_editor_geometry())
+        self.editor.text.document().clearUndoRedoStacks()
+        self._restore_geometry()
+        self.editor.apply_theme()
 
-        root.update_idletasks()
-        self.hwnd = system.toplevel_handle(root.winfo_id())
-        system.set_dark_title_bar(self.hwnd, self.palette.name == "dark")
+        self.countdown_timer = QTimer(self)
+        self.countdown_timer.setInterval(1000)
+        self.countdown_timer.timeout.connect(self._countdown_tick)
+        self.tick_timer = QTimer(self)
+        self.tick_timer.setInterval(self.TICK_MS)
+        self.tick_timer.timeout.connect(self._update_player)
 
         self.hotkeys = HotkeyListener(
             {HK_TOGGLE: (VK_F8, "F8"), HK_CANCEL: (VK_F9, "F9"), HK_CLIPBOARD: (VK_F7, "F7")},
-            on_hotkey=lambda hid: self.events.put(("hotkey", hid)),
-            on_register_failed=lambda names: self.events.put(("hotkey_failed", names)),
+            on_hotkey=self.bridge.hotkey.emit,
+            on_register_failed=self.bridge.hotkey_failed.emit,
         )
         self.hotkeys.start()
 
-        root.protocol("WM_DELETE_WINDOW", self.on_close)
-        root.report_callback_exception = self._report_exception
-        self.editor.focus_text()
-        self._poll()
+    def show(self) -> None:
+        self.editor.show()
+        self._set_title_bar(self.editor)
+        self.editor.text.setFocus()
         log.info("%s %s iniciado", APP_NAME, __version__)
 
-    # ------------------------------------------------------------------ util
-    def px(self, value: float) -> int:
-        return int(value * self.scale)
-
-    def _resolve_palette(self) -> Palette:
-        if self.cfg.theme == "dark":
-            return DARK
-        if self.cfg.theme == "light":
-            return LIGHT
-        return DARK if system.system_prefers_dark() else LIGHT
-
-    def _default_editor_geometry(self) -> str:
-        left, top, right, bottom = system.work_area()
-        w = min(self.px(880), right - left - 40)
-        h = min(self.px(760), bottom - top - 40)
-        return f"{w}x{h}+{left + (right - left - w) // 2}+{top + (bottom - top - h) // 2}"
-
-    def _default_player_geometry(self) -> str:
-        _left, _top, right, bottom = system.work_area()
-        w, h = self.px(500), self.px(480)
-        margin = self.px(24)
-        return f"{w}x{h}+{right - w - margin}+{bottom - h - margin}"
+    # ------------------------------------------------------------------ tema
+    def _palette(self) -> theme.Palette:
+        mode = self.cfg.theme
+        if mode == "dark":
+            return theme.DARK
+        if mode == "light":
+            return theme.LIGHT
+        return theme.DARK if system.system_prefers_dark() else theme.LIGHT
 
     def toggle_theme(self) -> None:
-        self.palette = LIGHT if self.palette.name == "dark" else DARK
-        self.cfg.theme = self.palette.name
-        apply_theme(self.root, self.palette, self.fonts)
-        system.set_dark_title_bar(self.hwnd, self.palette.name == "dark")
-        self.editor.apply_palette()
-        self.player.apply_palette()
+        self.store.set_option("theme", "light" if theme.current().is_dark else "dark")
 
-    def _on_settings_changed(self) -> None:
-        if self.job is not None:
-            self.model.apply_to(self.job.settings)
-        if hasattr(self, "editor"):
-            self.editor.refresh()
+    def _apply_theme(self) -> None:
+        palette = self._palette()
+        if palette is theme.current():
+            return
+        theme.apply(self.qapp, palette)
+        self.editor.apply_theme()
+        self.player.apply_theme()
+        for w in self.qapp.topLevelWidgets():
+            if w.isVisible() and not (w.windowFlags() & Qt.FramelessWindowHint):
+                self._set_title_bar(w)
 
-    # ------------------------------------------------------------------ telas
+    @staticmethod
+    def _set_title_bar(window) -> None:
+        system.set_dark_title_bar(int(window.winId()), theme.current().is_dark)
+
+    def open_settings(self) -> None:
+        dialog = SettingsDialog(self.store, self.editor)
+        self._set_title_bar(dialog)
+        dialog.exec()
+        self.editor.refresh()
+
+    # ------------------------------------------------------------------ janelas
+    def _restore_geometry(self) -> None:
+        if self.cfg.editor_geometry and self.editor.restoreGeometry(
+                QByteArray.fromBase64(self.cfg.editor_geometry.encode())):
+            return
+        area = QGuiApplication.primaryScreen().availableGeometry()
+        self.editor.resize(min(940, area.width() - 80), min(780, area.height() - 60))
+        self.editor.move(area.center() - self.editor.rect().center())
+
     def _show_player(self) -> None:
-        if self.editor.winfo_ismapped():
-            self.cfg.editor_geometry = self.root.geometry()
-            self.editor.pack_forget()
-        self.player.pack(fill="both", expand=True)
-        self.root.minsize(self.px(400), self.px(400))
-        self.root.geometry(self.cfg.player_geometry or self._default_player_geometry())
-        self.root.attributes("-topmost", True)
-        system.set_no_activate(self.hwnd, True)
+        if self.editor.isVisible():
+            self.cfg.editor_geometry = bytes(self.editor.saveGeometry().toBase64()).decode()
+            self.editor.hide()
+        if self.player.isVisible():
+            return
+        self.player.adjustSize()
+        placed = False
+        if self.cfg.player_geometry:
+            try:
+                x, y = (int(v) for v in self.cfg.player_geometry.split(","))
+                self.player.move(QPoint(x, y))
+                placed = any(s.availableGeometry().contains(self.player.geometry().center())
+                             for s in QGuiApplication.screens())
+            except ValueError:
+                pass
+        if not placed:
+            self.player.place_default()
+        self.player.show()
+        system.set_no_activate(int(self.player.winId()), True)
 
     def _show_editor(self) -> None:
-        if self.player.winfo_ismapped():
-            self.cfg.player_geometry = self.root.geometry()
-            self.player.pack_forget()
-        system.set_no_activate(self.hwnd, False)
-        self.root.attributes("-topmost", False)
-        self.editor.pack(fill="both", expand=True)
-        self.root.minsize(self.px(600), self.px(560))
-        self.root.geometry(self.cfg.editor_geometry or self._default_editor_geometry())
-        self.editor.refresh()
-        self.editor.focus_text()
+        if self.player.isVisible():
+            self.cfg.player_geometry = f"{self.player.x()},{self.player.y()}"
+            self.player.hide()
+        self.editor.show()
+        self.editor.raise_()
+        self.editor.activateWindow()
+        self.editor.text.setFocus()
+        self._set_title_bar(self.editor)
 
     # ------------------------------------------------------------------ fluxo
     def toggle(self) -> None:
-        """Ação principal (botão grande e F8)."""
+        """Ação principal (botão do player e F8)."""
         if self.phase is Phase.EDITING:
             self.start()
         elif self.phase in (Phase.COUNTDOWN, Phase.TYPING):
@@ -159,7 +193,6 @@ class App:
         text = normalize_text(self.editor.get_text())
         if not text.strip():
             self.editor.notify("Cole ou digite um texto antes de iniciar.", "warning")
-            self.editor.focus_text()
             return
         self._launch(text)
 
@@ -167,15 +200,11 @@ class App:
         """F7: carrega a área de transferência e começa, sem passar pelo editor."""
         if self.phase not in (Phase.EDITING, Phase.DONE):
             return
-        try:
-            text = normalize_text(self.root.clipboard_get())
-        except tk.TclError:
-            text = ""
+        text = normalize_text(QApplication.clipboard().text())
         if not text.strip():
             self.editor.notify("F7: a área de transferência não contém texto.", "warning")
             return
         self.editor.set_text(text)
-        self.phase = Phase.EDITING
         self._launch(text)
 
     def restart(self) -> None:
@@ -183,39 +212,46 @@ class App:
             self._launch(self.job.text)
 
     def _launch(self, text: str) -> None:
-        self.job = TypingJob(text, self.model.typing_settings(), self.backend,
-                             self._on_job_event, own_window=self.hwnd)
+        holder = {}
+
+        def on_event(kind: JobEvent, message: str) -> None:  # thread de digitação
+            self.bridge.job_event.emit(holder.get("job"), kind, message)
+
+        # cfg.typing é passado por referência: mudar a velocidade vale na hora.
+        self.job = holder["job"] = TypingJob(
+            text, self.cfg.typing, self.backend, on_event, own_window=int(self.player.winId()))
+        self.cfg.add_history(text)
         self._elapsed = 0.0
         self._typing_since = None
-        self.cfg.add_history(text)
         self.player.load(text)
         self._show_player()
         log.info("Digitação preparada: %d caracteres", len(text))
-        self._start_countdown(self.model.countdown_secs(), resuming=False)
+        self._start_countdown(self.cfg.countdown, resuming=False)
+        self.tick_timer.start()
 
-    def pause(self, reason: Optional[str] = None) -> None:
+    def pause(self, reason: Optional[str] = None, warn: bool = False) -> None:
         if self.phase not in (Phase.COUNTDOWN, Phase.TYPING) or self.job is None:
             return
-        self._cancel_countdown()
+        self.countdown_timer.stop()
         self.job.pause()
         self._stop_clock()
         self.phase = Phase.PAUSED
-        self.player.set_phase(Phase.PAUSED, reason)
+        self.player.set_phase(Phase.PAUSED, reason, warn)
         self._update_player()
 
     def resume(self) -> None:
         if self.phase is Phase.PAUSED:
-            self._start_countdown(self.model.resume_secs(), resuming=True)
+            self._start_countdown(self.cfg.resume_countdown, resuming=True)
 
     def seek(self, pos: int) -> None:
         if self.phase is Phase.PAUSED and self.job is not None:
             self.job.seek(pos)
-            self.player.set_phase(Phase.PAUSED,
-                                  f"Vai continuar a partir do caractere {fmt_int(self.job.pos + 1)}.")
-            self.player.hint.configure(foreground=self.palette.accent)
+            self.player.set_phase(
+                Phase.PAUSED, f"Vai continuar a partir do caractere {fmt_int(self.job.pos + 1)}.")
             self._update_player()
 
     def cancel(self) -> None:
+        """F9 / botão secundário: cancela, ou volta ao editor se já concluiu."""
         if self.phase is Phase.DONE:
             self.back_to_editor()
             return
@@ -223,15 +259,16 @@ class App:
             return
         job = self.job
         job.cancel()
-        self._cancel_countdown()
+        self.countdown_timer.stop()
         self._stop_clock()
         log.info("Digitação cancelada em %d/%d", job.pos, job.total)
         self.back_to_editor(
-            f"Digitação cancelada em {fmt_int(job.pos)} de {fmt_int(job.total)} caracteres.", "muted")
+            f"Digitação cancelada em {fmt_int(job.pos)} de {fmt_int(job.total)} caracteres")
 
     def back_to_editor(self, message: Optional[str] = None, kind: str = "info") -> None:
         self.phase = Phase.EDITING
         self.job = None
+        self.tick_timer.stop()
         self._show_editor()
         if message:
             self.editor.notify(message, kind)
@@ -239,41 +276,35 @@ class App:
     def _finish(self) -> None:
         self._stop_clock()
         self.phase = Phase.DONE
+        self.tick_timer.stop()
+        self.player.set_done_summary(self.job.total, self._elapsed)
         self.player.set_phase(Phase.DONE)
         self._update_player()
-        if self.model.sound.get():
+        if self.cfg.sound:
             system.play_sound("done")
         log.info("Digitação concluída em %.1fs", self._elapsed)
 
     # ------------------------------------------------------------------ contagem
     def _start_countdown(self, seconds: int, resuming: bool) -> None:
-        self._cancel_countdown()
+        self.countdown_timer.stop()
         self.phase = Phase.COUNTDOWN
         self._countdown_left = seconds
-        self._resuming = resuming
-        self.player.set_phase(Phase.COUNTDOWN)
-        self._countdown_tick()
-
-    def _countdown_tick(self) -> None:
-        if self.phase is not Phase.COUNTDOWN:
-            return
-        if self._countdown_left <= 0:
-            self._countdown_after = None
+        if seconds <= 0:
             self._begin_typing()
             return
-        self.player.show_countdown(self._countdown_left, self._resuming)
-        self._countdown_left -= 1
-        self._countdown_after = self.root.after(1000, self._countdown_tick)
+        self.player.set_phase(Phase.COUNTDOWN)
+        self.player.show_countdown(seconds, resuming)
+        self.countdown_timer.start()
 
-    def _cancel_countdown(self) -> None:
-        if self._countdown_after:
-            self.root.after_cancel(self._countdown_after)
-            self._countdown_after = None
+    def _countdown_tick(self) -> None:
+        self._countdown_left -= 1
+        if self._countdown_left <= 0:
+            self.countdown_timer.stop()
+            self._begin_typing()
 
     def _begin_typing(self) -> None:
         self.phase = Phase.TYPING
         self.player.set_phase(Phase.TYPING)
-        self.model.apply_to(self.job.settings)
         self._typing_since = time.monotonic()
         self.job.resume()
 
@@ -287,73 +318,50 @@ class App:
         running = time.monotonic() - self._typing_since if self._typing_since else 0.0
         return self._elapsed + running
 
-    # ------------------------------------------------------------------ eventos
-    def _on_job_event(self, kind: JobEvent, message: str) -> None:
-        # Chamado na thread de digitação: só enfileira.
-        self.events.put(("job", self.job, kind, message))
-
-    def _poll(self) -> None:
-        try:
-            while True:
-                self._handle_event(self.events.get_nowait())
-        except queue.Empty:
-            pass
-        if self.phase in RUNNING_PHASES:
-            self._update_player()
-        self.root.after(self.POLL_MS, self._poll)
-
-    def _handle_event(self, event: tuple) -> None:
-        kind = event[0]
-        if kind == "hotkey":
-            if event[1] == HK_TOGGLE:
-                self.toggle()
-            elif event[1] == HK_CANCEL:
-                self.cancel()
-            elif event[1] == HK_CLIPBOARD:
-                self.type_clipboard()
-        elif kind == "hotkey_failed":
-            self.editor.notify(
-                f"Atalho(s) {', '.join(event[1])} em uso por outro programa — use os botões.",
-                "warning", 10000)
-        elif kind == "job":
-            _, job, job_event, message = event
-            if job is not self.job:
-                return  # evento de uma digitação já encerrada
-            if job_event is JobEvent.FINISHED and self.phase is Phase.TYPING:
-                self._finish()
-            elif job_event is JobEvent.AUTO_PAUSED and self.phase is Phase.TYPING:
-                self.pause(message)
-                if self.model.sound.get():
-                    system.play_sound("warning")
-            elif job_event is JobEvent.FAILED:
-                self.pause(f"Erro ao digitar: {message}")
-
     def _update_player(self) -> None:
-        job = self.job
-        if job is None:
-            return
-        remaining = estimate_seconds(job.remaining, job.settings)
-        self.player.update_progress(job.pos, self._elapsed_now(), remaining)
+        if self.job is not None:
+            remaining = estimate_seconds(self.job.remaining, self.job.settings)
+            self.player.update_progress(self.job.pos, self._elapsed_now(), remaining)
+
+    # ------------------------------------------------------------------ eventos
+    def _on_hotkey(self, hid: int) -> None:
+        if hid == HK_TOGGLE:
+            self.toggle()
+        elif hid == HK_CANCEL:
+            self.cancel()
+        elif hid == HK_CLIPBOARD:
+            self.type_clipboard()
+
+    def _on_hotkey_failed(self, names) -> None:
+        self.editor.notify(f"Atalho(s) {', '.join(names)} em uso por outro programa — use os botões",
+                           "warning", 8000)
+
+    def _on_job_event(self, job, kind: JobEvent, message: str) -> None:
+        if job is not self.job:
+            return  # evento de uma digitação já encerrada
+        if kind is JobEvent.FINISHED and self.phase is Phase.TYPING:
+            self._finish()
+        elif kind is JobEvent.AUTO_PAUSED and self.phase is Phase.TYPING:
+            self.pause(message, warn=True)
+            if self.cfg.sound:
+                system.play_sound("warning")
+        elif kind is JobEvent.FAILED:
+            self.pause(f"Erro ao digitar: {message}", warn=True)
 
     # ------------------------------------------------------------------ saída
-    def _report_exception(self, exc, val, tb) -> None:
-        log.error("Erro não tratado na interface", exc_info=(exc, val, tb))
-        messagebox.showerror(APP_NAME, f"Ocorreu um erro inesperado:\n\n{val}\n\n"
-                                       f"Detalhes em: {log_file()}", parent=self.root)
-
-    def on_close(self) -> None:
+    def shutdown(self) -> None:
         if self.job is not None:
             self.job.cancel()
         self.hotkeys.stop()
-        if self.editor.winfo_ismapped():
-            self.cfg.editor_geometry = self.root.geometry()
-        elif self.player.winfo_ismapped():
-            self.cfg.player_geometry = self.root.geometry()
-        self.model.store(self.cfg)
+        if self.editor.isVisible():
+            self.cfg.editor_geometry = bytes(self.editor.saveGeometry().toBase64()).decode()
+        if self.player.isVisible():
+            self.cfg.player_geometry = f"{self.player.x()},{self.player.y()}"
         self.cfg.draft = self.editor.get_text()
         save_config(self.cfg)
+        self.player.close()
         log.info("Encerrado")
-        self.root.destroy()
+        self.qapp.quit()
 
 
 # ---------------------------------------------------------------------- main
@@ -375,14 +383,32 @@ def setup_logging() -> None:
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
+def _excepthook(exc_type, exc, tb) -> None:
+    log.error("Erro não tratado", exc_info=(exc_type, exc, tb))
+    if QApplication.instance() is not None:
+        QMessageBox.critical(None, APP_NAME,
+                             f"Ocorreu um erro inesperado:\n\n{exc}\n\nDetalhes em: {log_file()}")
+
+
+def create_app(argv=None):
+    """Cria ``QApplication`` e o controlador (sem mostrar a janela)."""
+    system.set_app_user_model_id(APP_ID)
+    QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
+        Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    qapp = QApplication.instance() or QApplication(argv or sys.argv)
+    qapp.setApplicationName(APP_NAME)
+    qapp.setApplicationVersion(__version__)
+    qapp.setWindowIcon(icons.app_icon())
+    qapp.setQuitOnLastWindowClosed(False)
+    return qapp, App(qapp)
+
+
 def main() -> None:
     setup_logging()
-    system.enable_dpi_awareness()
-    root = tk.Tk()
-    root.withdraw()
-    App(root)
-    root.deiconify()
-    root.mainloop()
+    sys.excepthook = _excepthook
+    qapp, app = create_app()
+    app.show()
+    sys.exit(qapp.exec())
 
 
 if __name__ == "__main__":

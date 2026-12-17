@@ -249,9 +249,9 @@ class TypingJob:
 
 
 class AstralIndex:
-    """Converte posições Python <-> índices do widget Text do Tk.
+    """Converte posições Python <-> posições em UTF-16 (Qt).
 
-    O Tk 8.6 conta caracteres fora do BMP (ex.: emojis) como dois; sem esta
+    O Qt conta caracteres fora do BMP (ex.: emojis) como dois; sem esta
     correção, a visualização se desalinha depois de um emoji.
     """
 

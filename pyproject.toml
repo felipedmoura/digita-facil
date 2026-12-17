@@ -8,8 +8,9 @@ dynamic = ["version"]
 description = "Cole um texto e deixe o computador digitá-lo por você, com pausa, retomada e visualização ao vivo."
 readme = "README.md"
 requires-python = ">=3.9"
+dependencies = ["PySide6-Essentials>=6.6"]
 authors = [{ name = "Felipe Moura" }]
-keywords = ["autotype", "typing", "automation", "windows", "tkinter"]
+keywords = ["autotype", "typing", "automation", "windows", "qt"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Win32 (MS Windows)",
@@ -31,6 +32,9 @@ version = { attr = "digita_facil.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+digita_facil = ["assets/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
