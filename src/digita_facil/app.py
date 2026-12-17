@@ -187,6 +187,7 @@ class App:
                              self._on_job_event, own_window=self.hwnd)
         self._elapsed = 0.0
         self._typing_since = None
+        self.cfg.add_history(text)
         self.player.load(text)
         self._show_player()
         log.info("Digitação preparada: %d caracteres", len(text))

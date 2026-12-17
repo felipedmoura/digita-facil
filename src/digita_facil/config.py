@@ -7,13 +7,15 @@ import logging
 import os
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from .engine import TypingSettings
 
 log = logging.getLogger(__name__)
 
 ENV_HOME = "DIGITA_FACIL_HOME"
+MAX_HISTORY = 10
+MAX_HISTORY_CHARS = 100_000  # textos maiores não entram no histórico
 
 
 def data_dir() -> Path:
@@ -40,6 +42,14 @@ class AppConfig:
     editor_geometry: str = ""
     player_geometry: str = ""
     draft: str = ""
+    history: List[str] = field(default_factory=list)  # mais recente primeiro
+
+    def add_history(self, text: str) -> None:
+        """Guarda ``text`` no topo do histórico, sem duplicar."""
+        if not text.strip() or len(text) > MAX_HISTORY_CHARS:
+            return
+        self.history = [text] + [h for h in self.history if h != text]
+        del self.history[MAX_HISTORY:]
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -52,6 +62,7 @@ class AppConfig:
             return cfg
         _merge(cfg.typing, data.get("typing", {}))
         _merge(cfg, {k: v for k, v in data.items() if k != "typing"})
+        cfg.history = [h for h in cfg.history if isinstance(h, str)][:MAX_HISTORY]
         return cfg
 
 

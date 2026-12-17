@@ -85,11 +85,14 @@ class EditorView(ttk.Frame):
         for label, cmd, tip in (
             ("📋  Colar", self.paste, "Substitui o texto pelo conteúdo da área de transferência (Ctrl+Z desfaz)"),
             ("📂  Abrir…", self.open_file, "Carrega um arquivo de texto (Ctrl+O)"),
+            ("🕘  Recentes", self.show_history, "Textos digitados recentemente"),
             ("✕  Limpar", self.clear, "Apaga o texto (Ctrl+Z desfaz)"),
         ):
             b = ttk.Button(bar, text=label, style="CardGhost.TButton", command=cmd, takefocus=False)
             b.pack(side="left", padx=(0, 2))
             self._tip(b, tip)
+            if cmd == self.show_history:
+                self.history_btn = b
         self.stats = ttk.Label(bar, style="CardMuted.TLabel")
         self.stats.pack(side="right", padx=(0, 8))
 
@@ -233,6 +236,37 @@ class EditorView(ttk.Frame):
         if data is not None:
             self.set_text(normalize_text(data))
             self.notify("Arquivo carregado.", "success", 3500)
+
+    def show_history(self) -> None:
+        history = self.app.cfg.history
+        p = self.app.palette
+        menu = tk.Menu(self, tearoff=False, bg=p.surface, fg=p.text, activebackground=p.accent,
+                       activeforeground=p.accent_text, disabledforeground=p.muted,
+                       font=self.app.fonts.body, bd=1, relief="solid")
+        if not history:
+            menu.add_command(label="Nenhum texto digitado ainda", state="disabled")
+        for text in history:
+            menu.add_command(label=self._history_label(text),
+                             command=lambda t=text: self._use_history(t))
+        if history:
+            menu.add_separator()
+            menu.add_command(label="Limpar histórico", command=self._clear_history)
+        btn = self.history_btn
+        menu.tk_popup(btn.winfo_rootx(), btn.winfo_rooty() + btn.winfo_height())
+
+    @staticmethod
+    def _history_label(text: str) -> str:
+        first = " ".join(text.split())
+        preview = first if len(first) <= 60 else first[:57].rstrip() + "…"
+        return f"{preview}   ({fmt_int(len(text))} car.)"
+
+    def _use_history(self, text: str) -> None:
+        self.set_text(text)
+        self.notify("Texto do histórico carregado. Ctrl+Z desfaz.", "success", 3500)
+
+    def _clear_history(self) -> None:
+        self.app.cfg.history.clear()
+        self.notify("Histórico apagado.", "muted", 3500)
 
     def clear(self) -> None:
         if self.get_text():

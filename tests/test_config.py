@@ -47,3 +47,26 @@ def test_save_is_atomic(tmp_path):
     path = tmp_path / "sub" / "config.json"
     save_config(AppConfig(), path)
     assert path.exists() and not path.with_suffix(".tmp").exists()
+
+
+def test_history_dedupes_and_caps():
+    cfg = AppConfig()
+    for i in range(15):
+        cfg.add_history(f"texto {i}")
+    cfg.add_history("texto 3")
+    assert cfg.history[0] == "texto 3"
+    assert len(cfg.history) == 10
+    assert cfg.history.count("texto 3") == 1
+
+
+def test_history_ignores_blank_and_huge():
+    cfg = AppConfig()
+    cfg.add_history("   \n")
+    cfg.add_history("x" * 200_000)
+    assert cfg.history == []
+
+
+def test_history_sanitized_on_load(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"history": ["ok", 3, None, "outro"]}), encoding="utf-8")
+    assert load_config(path).history == ["ok", "outro"]
