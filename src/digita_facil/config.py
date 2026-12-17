@@ -39,6 +39,7 @@ class AppConfig:
     resume_countdown: int = 2         # segundos antes de continuar após pausa
     theme: str = "system"             # system | light | dark
     show_advanced: bool = False
+    sound: bool = True                # avisos sonoros (concluído / pausa automática)
     editor_geometry: str = ""
     player_geometry: str = ""
     draft: str = ""

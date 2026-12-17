@@ -241,6 +241,8 @@ class App:
         self.phase = Phase.DONE
         self.player.set_phase(Phase.DONE)
         self._update_player()
+        if self.model.sound.get():
+            system.play_sound("done")
         log.info("Digitação concluída em %.1fs", self._elapsed)
 
     # ------------------------------------------------------------------ contagem
@@ -321,6 +323,8 @@ class App:
                 self._finish()
             elif job_event is JobEvent.AUTO_PAUSED and self.phase is Phase.TYPING:
                 self.pause(message)
+                if self.model.sound.get():
+                    system.play_sound("warning")
             elif job_event is JobEvent.FAILED:
                 self.pause(f"Erro ao digitar: {message}")
 

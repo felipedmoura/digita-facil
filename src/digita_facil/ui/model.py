@@ -38,6 +38,7 @@ class SettingsModel:
         self.vk_mode = tk.BooleanVar(root, t.vk_mode)
         self.failsafe = tk.BooleanVar(root, t.failsafe)
         self.typos = tk.BooleanVar(root, t.typos)
+        self.sound = tk.BooleanVar(root, cfg.sound)
 
         self.preset.trace_add("write", self._preset_changed)
         self.delay.trace_add("write", self._delay_changed)
@@ -106,3 +107,4 @@ class SettingsModel:
         cfg.speed_preset = self.preset.get()
         cfg.countdown = self.countdown_secs()
         cfg.resume_countdown = self.resume_secs()
+        cfg.sound = bool(self.sound.get())

@@ -147,6 +147,8 @@ class EditorView(ttk.Frame):
              "Simula teclas físicas. Use se o programa de destino não receber o texto (acesso remoto, VMs, jogos)."),
             ("Failsafe no canto da tela", m.failsafe,
              "Levar o mouse ao canto superior esquerdo da tela pausa a digitação na hora."),
+            ("Avisos sonoros", m.sound,
+             "Toca um som ao concluir e quando a digitação pausar sozinha."),
         )):
             cb = ttk.Checkbutton(checks, text=label, variable=var, style="Card.TCheckbutton",
                                  takefocus=False)

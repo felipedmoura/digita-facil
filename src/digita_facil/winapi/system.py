@@ -73,3 +73,13 @@ def set_dark_title_bar(hwnd: int, dark: bool) -> None:
         if dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(value), ctypes.sizeof(value)) == 0:
             return
     log.debug("Barra de título escura não suportada neste Windows.")
+
+
+def play_sound(kind: str = "done") -> None:
+    """Som do sistema: ``done`` (concluído) ou ``warning`` (pausa automática)."""
+    try:
+        import winsound
+        flag = winsound.MB_ICONEXCLAMATION if kind == "warning" else winsound.MB_OK
+        winsound.MessageBeep(flag)
+    except (ImportError, RuntimeError):
+        pass
