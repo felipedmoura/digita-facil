@@ -11,6 +11,7 @@ import bisect
 import logging
 import random
 import threading
+import time
 from dataclasses import dataclass
 from enum import Enum
 from typing import Callable, Optional, Protocol
@@ -23,6 +24,12 @@ SPEED_PRESETS = {
     "natural": 55,
     "rapida": 22,
     "turbo": 4,
+}
+
+_KEYBOARD_ROWS = ("qwertyuiop", "asdfghjkl", "zxcvbnm")
+_NEIGHBORS = {
+    ch: row[max(0, i - 1):i] + row[i + 1:i + 2]
+    for row in _KEYBOARD_ROWS for i, ch in enumerate(row)
 }
 
 
@@ -42,6 +49,7 @@ class TypingSettings:
     skip_indent: bool = False
     vk_mode: bool = False
     failsafe: bool = True
+    typos: bool = False
 
 
 class JobEvent(Enum):
@@ -78,6 +86,7 @@ class TypingJob:
 
     POLL_INTERVAL = 0.05
     MODIFIER_POLL = 0.03
+    TYPO_RATE = 0.03  # chance de errar uma letra quando "simular erros" está ligado
 
     def __init__(self, text: str, settings: TypingSettings, backend: InputBackend,
                  on_event: EventCallback, *, own_window: Optional[int] = None,
@@ -204,7 +213,23 @@ class TypingJob:
         s = self.settings
         if s.skip_indent and line_start and ch in " \t":
             return
+        if s.typos:
+            wrong = self._typo_for(ch)
+            if wrong:
+                # Erra uma tecla vizinha, "percebe" e corrige. A sequência é
+                # feita inteira dentro do lock para uma pausa nunca deixar o erro.
+                self._backend.send_char(wrong, shift_enter=s.shift_enter, vk_mode=s.vk_mode)
+                time.sleep(min(0.35, 0.12 + s.delay_ms / 1000 * self._rng.uniform(1.5, 3)))
+                self._backend.send_backspace()
+                time.sleep(min(0.2, 0.04 + s.delay_ms / 1000 * self._rng.uniform(0.5, 1.5)))
         self._backend.send_char(ch, shift_enter=s.shift_enter, vk_mode=s.vk_mode)
+
+    def _typo_for(self, ch: str) -> Optional[str]:
+        neighbors = _NEIGHBORS.get(ch.lower())
+        if not neighbors or self._rng.random() >= self.TYPO_RATE:
+            return None
+        wrong = self._rng.choice(neighbors)
+        return wrong.upper() if ch.isupper() else wrong
 
     def delay_after(self, ch: str) -> float:
         """Intervalo (s) depois de digitar ``ch``."""

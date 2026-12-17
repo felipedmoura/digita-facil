@@ -37,11 +37,12 @@ class SettingsModel:
         self.skip_indent = tk.BooleanVar(root, t.skip_indent)
         self.vk_mode = tk.BooleanVar(root, t.vk_mode)
         self.failsafe = tk.BooleanVar(root, t.failsafe)
+        self.typos = tk.BooleanVar(root, t.typos)
 
         self.preset.trace_add("write", self._preset_changed)
         self.delay.trace_add("write", self._delay_changed)
         for var in (self.humanize, self.shift_enter, self.skip_indent, self.vk_mode,
-                    self.failsafe, self.countdown, self.resume_countdown):
+                    self.failsafe, self.typos, self.countdown, self.resume_countdown):
             var.trace_add("write", lambda *_: self._on_change())
         self._delay_changed()
 
@@ -91,6 +92,7 @@ class SettingsModel:
         s.skip_indent = bool(self.skip_indent.get())
         s.vk_mode = bool(self.vk_mode.get())
         s.failsafe = bool(self.failsafe.get())
+        s.typos = bool(self.typos.get())
 
     def speed_description(self) -> str:
         delay = self.delay_ms

@@ -189,3 +189,26 @@ class TestHelpers:
     def test_astral_index_disabled(self):
         idx = AstralIndex("😀😀", enabled=False)
         assert idx.to_tk(2) == 2 and idx.from_tk(2) == 2
+
+
+class TestTypos:
+    def test_typos_are_corrected(self, backend, events):
+        job = TypingJob("Casa azul", fast(typos=True), backend, events, rng=random.Random(3))
+        job.TYPO_RATE = 1.0  # erra toda letra possível
+        job.resume()
+        events.wait_for(JobEvent.FINISHED, timeout=15)
+        assert backend.output == "Casa azul"
+        assert sum(1 for c in backend.calls if c[0] == "<BS>") == 8  # 8 letras
+
+    def test_wrong_key_is_a_neighbor_and_keeps_case(self, backend, events):
+        job = TypingJob("", fast(typos=True), backend, events, rng=random.Random(0))
+        job.TYPO_RATE = 1.0
+        assert job._typo_for("G") in ("F", "H")
+        assert job._typo_for("ç") is None and job._typo_for("1") is None
+
+    def test_no_typos_when_disabled(self, backend, events):
+        job = TypingJob("abc", fast(), backend, events)
+        job.TYPO_RATE = 1.0
+        job.resume()
+        events.wait_for(JobEvent.FINISHED)
+        assert all(c[0] != "<BS>" for c in backend.calls)

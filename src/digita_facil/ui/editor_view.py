@@ -131,6 +131,8 @@ class EditorView(ttk.Frame):
         for i, (label, var, tip) in enumerate((
             ("Ritmo humano", m.humanize,
              "Varia o intervalo entre teclas e faz pausas maiores depois de pontuação, como uma pessoa."),
+            ("Simular erros de digitação", m.typos,
+             "De vez em quando digita uma letra vizinha errada e corrige com Backspace, como uma pessoa."),
             ("Shift+Enter nas quebras de linha", m.shift_enter,
              "Para chats onde Enter envia a mensagem (WhatsApp, Teams, Slack, Discord)."),
             ("Ignorar indentação", m.skip_indent,
